@@ -34,11 +34,17 @@ import {
   findOTBRInfoForDataset,
   getOTBRInfo,
 } from "../../../../../data/otbr";
-import type { ThreadDataSet, ThreadRouter } from "../../../../../data/thread";
+import type {
+  ThreadDataSet,
+  ThreadManagedNetwork,
+  ThreadRouter,
+} from "../../../../../data/thread";
 import {
   addThreadDataSet,
   getThreadDataSetTLV,
   listThreadDataSets,
+  listThreadManagedNetworks,
+  mergeThreadNetwork,
   removeThreadDataSet,
   setPreferredBorderAgent,
   setPreferredThreadDataSet,
@@ -75,6 +81,8 @@ export class ThreadConfigPanel extends SubscribeMixin(LitElement) {
   @state() private _routers: ThreadRouter[] = [];
 
   @state() private _datasets: ThreadDataSet[] = [];
+
+  @state() private _managedNetworks: ThreadManagedNetwork[] = [];
 
   @state() private _otbrInfo?: OTBRInfoDict;
 
@@ -151,7 +159,7 @@ export class ThreadConfigPanel extends SubscribeMixin(LitElement) {
                     ${this.hass.localize("ui.panel.config.thread.other_networks")}
                   </h3>
                   ${networks.networks.map((network) =>
-                    this._renderNetwork(network)
+                    this._renderNetwork(network, networks.preferred)
                   )}`
               : ""
           }
@@ -186,12 +194,26 @@ export class ThreadConfigPanel extends SubscribeMixin(LitElement) {
     `;
   }
 
-  private _renderNetwork(network: ThreadNetwork) {
+  private _renderNetwork(
+    network: ThreadNetwork,
+    preferredNetwork?: ThreadNetwork
+  ) {
     const otbrForNetwork =
       network.dataset &&
       findOTBRInfoForDataset(this._otbrInfo, network.dataset);
     const canImportKeychain =
       this.hass.auth.external?.config.canTransferThreadCredentialsToKeychain;
+    const datasetToPrefer = network.dataset?.preferred
+      ? undefined
+      : network.dataset;
+    const extendedPanId = this._networkExtendedPanId(network);
+    const isManaged =
+      !!extendedPanId &&
+      this._managedNetworks.some(
+        (managed) => managed.extended_pan_id === extendedPanId
+      );
+    const canMerge =
+      isManaged && !!preferredNetwork && !network.dataset?.preferred;
 
     return html`<ha-card>
       <div class="card-header">
@@ -399,16 +421,32 @@ export class ThreadConfigPanel extends SubscribeMixin(LitElement) {
           : nothing
       }
       ${
-        network.dataset && !network.dataset.preferred
+        datasetToPrefer || canMerge
           ? html`<div class="card-actions">
-              <ha-button
-                size="s"
-                .datasetId=${network.dataset.dataset_id}
-                @click=${this._setPreferred}
-                >${this.hass.localize(
-                  "ui.panel.config.thread.thread_network_make_preferred"
-                )}</ha-button
-              >
+              ${
+                datasetToPrefer
+                  ? html`<ha-button
+                      size="s"
+                      .datasetId=${datasetToPrefer.dataset_id}
+                      @click=${this._setPreferred}
+                      >${this.hass.localize(
+                        "ui.panel.config.thread.thread_network_make_preferred"
+                      )}</ha-button
+                    >`
+                  : nothing
+              }
+              ${
+                canMerge
+                  ? html`<ha-button
+                      size="s"
+                      .network=${network}
+                      @click=${this._mergeNetwork}
+                      >${this.hass.localize(
+                        "ui.panel.config.thread.thread_network_merge_into_preferred"
+                      )}</ha-button
+                    >`
+                  : nothing
+              }
             </div>`
           : ""
       }
@@ -544,10 +582,25 @@ export class ThreadConfigPanel extends SubscribeMixin(LitElement) {
     }
   );
 
+  private _networkExtendedPanId(network: ThreadNetwork): string | undefined {
+    return (
+      network.dataset?.extended_pan_id || network.routers?.[0]?.extended_pan_id
+    );
+  }
+
   private async _refresh() {
     listThreadDataSets(this.hass).then((datasets) => {
       this._datasets = datasets.datasets;
     });
+    // Older cores reject this with unknown_command.
+    listThreadManagedNetworks(this.hass).then(
+      (result) => {
+        this._managedNetworks = result.networks;
+      },
+      () => {
+        this._managedNetworks = [];
+      }
+    );
     if (!isComponentLoaded(this.hass.config, "otbr")) {
       return;
     }
@@ -657,6 +710,68 @@ export class ThreadConfigPanel extends SubscribeMixin(LitElement) {
   private async _setPreferred(ev) {
     const datasetId = ev.target.datasetId;
     await setPreferredThreadDataSet(this.hass, datasetId);
+    this._refresh();
+  }
+
+  private async _mergeNetwork(ev: Event) {
+    const network = (ev.currentTarget as any).network as ThreadNetwork;
+    const preferred = this._groupRoutersByNetwork(
+      this._routers,
+      this._datasets
+    ).preferred;
+    const extendedPanId = this._networkExtendedPanId(network);
+    if (!preferred || !extendedPanId) {
+      return;
+    }
+    const name = network.name || extendedPanId;
+    const preferredName =
+      preferred.name || this._networkExtendedPanId(preferred);
+    const confirm = await showConfirmationDialog(this, {
+      title: this.hass.localize(
+        "ui.panel.config.thread.confirm_merge_network",
+        { name }
+      ),
+      text: html`${this.hass.localize(
+          "ui.panel.config.thread.confirm_merge_network_text",
+          { name, preferred_name: preferredName }
+        )}
+        <br />
+        <br />
+        ${this.hass.localize(
+          "ui.panel.config.thread.confirm_merge_network_caveats",
+          { name }
+        )}`,
+      destructive: true,
+      confirmText: this.hass.localize(
+        "ui.panel.config.thread.confirm_merge_network_button"
+      ),
+    });
+    if (!confirm) {
+      return;
+    }
+    try {
+      const result = await mergeThreadNetwork(this.hass, extendedPanId);
+      showAlertDialog(this, {
+        title: this.hass.localize(
+          "ui.panel.config.thread.merge_network_initiated_title"
+        ),
+        text: this.hass.localize(
+          "ui.panel.config.thread.merge_network_initiated_text",
+          {
+            name,
+            preferred_name: preferredName,
+            delay: Math.ceil(result.delay / 60),
+          }
+        ),
+      });
+    } catch (err: any) {
+      showAlertDialog(this, {
+        title: this.hass.localize(
+          "ui.panel.config.thread.merge_network_failed"
+        ),
+        text: err.message,
+      });
+    }
     this._refresh();
   }
 

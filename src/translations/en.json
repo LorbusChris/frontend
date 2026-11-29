@@ -8714,6 +8714,13 @@
           "otbr_config_failed": "Failed to configure the border router",
           "confirm_delete_dataset": "Delete {name} dataset?",
           "confirm_delete_dataset_text": "This network will be removed from Home Assistant.",
+          "confirm_merge_network": "Merge {name} with the preferred network?",
+          "confirm_merge_network_text": "Every device on {name} moves onto {preferred_name} in about 5 minutes. Thread stays up, and nothing needs to be commissioned again.",
+          "confirm_merge_network_caveats": "Border routers from other vendors on {name} move too, but their apps may keep the old network's credentials. A device that sleeps through the whole delay can be left behind. Only another merge can undo this.",
+          "confirm_merge_network_button": "Merge",
+          "merge_network_initiated_title": "Merge started",
+          "merge_network_initiated_text": "{name} joins {preferred_name} in about {delay} {delay, plural,\n  one {minute}\n  other {minutes}\n}.",
+          "merge_network_failed": "Could not merge the network",
           "no_border_routers": "No border routers found",
           "no_preferred_router": "No preferred border router defined",
           "border_routers": "{count} border {count, plural,\n  one {router}\n  other {routers}\n}",
@@ -8747,7 +8754,8 @@
           "thread_network_send_credentials_ha_description": "Import Thread network credentials from your phone to Home Assistant. Use this if you already have a Thread network set up through another platform, like Apple Home or Google Home.",
           "thread_network_send_credentials_phone": "Send credentials to phone",
           "thread_network_send_credentials_phone_description": "Share your Thread network credentials with your phone, allowing it to directly commission new Thread devices onto your network.",
-          "thread_network_make_preferred": "Make preferred network"
+          "thread_network_make_preferred": "Make preferred network",
+          "thread_network_merge_into_preferred": "Merge with preferred network"
         },
         "ssdp": {
           "name": "Name",
