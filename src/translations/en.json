@@ -8721,6 +8721,13 @@
           "merge_network_initiated_title": "Merge started",
           "merge_network_initiated_text": "{name} joins {preferred_name} in about {delay} {delay, plural,\n  one {minute}\n  other {minutes}\n}.",
           "merge_network_failed": "Could not merge the network",
+          "confirm_rotate_network_key": "Rotate the network key of {name}?",
+          "confirm_rotate_network_key_text": "Every device on {name} switches to a new network key in about 5 minutes. Thread stays up, and nothing needs to be commissioned again.",
+          "confirm_rotate_network_key_caveats": "A device that is off or asleep through the whole delay keeps the old key and has to be added again. Border routers from other vendors switch too, but their apps may keep the old key. Only another rotation replaces the key again. The old key can't be restored.",
+          "confirm_rotate_network_key_button": "Rotate key",
+          "rotate_network_key_initiated_title": "Key rotation started",
+          "rotate_network_key_initiated_text": "{name} switches to its new key in about {delay} {delay, plural,\n  one {minute}\n  other {minutes}\n}.",
+          "rotate_network_key_failed": "Could not rotate the network key",
           "no_border_routers": "No border routers found",
           "no_preferred_router": "No preferred border router defined",
           "border_routers": "{count} border {count, plural,\n  one {router}\n  other {routers}\n}",
@@ -8755,7 +8762,8 @@
           "thread_network_send_credentials_phone": "Send credentials to phone",
           "thread_network_send_credentials_phone_description": "Share your Thread network credentials with your phone, allowing it to directly commission new Thread devices onto your network.",
           "thread_network_make_preferred": "Make preferred network",
-          "thread_network_merge_into_preferred": "Merge with preferred network"
+          "thread_network_merge_into_preferred": "Merge with preferred network",
+          "thread_network_rotate_key": "Rotate network key"
         },
         "ssdp": {
           "name": "Name",
