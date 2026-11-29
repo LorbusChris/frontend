@@ -147,3 +147,12 @@ export const mergeThreadNetwork = (
     type: "thread/merge_network",
     extended_pan_id,
   });
+
+export const rotateThreadNetworkKey = (
+  hass: HomeAssistant,
+  extended_pan_id: string
+): Promise<{ delay: number }> =>
+  hass.callWS({
+    type: "thread/rotate_network_key",
+    extended_pan_id,
+  });

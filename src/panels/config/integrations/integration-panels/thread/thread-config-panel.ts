@@ -46,6 +46,7 @@ import {
   listThreadManagedNetworks,
   mergeThreadNetwork,
   removeThreadDataSet,
+  rotateThreadNetworkKey,
   setPreferredBorderAgent,
   setPreferredThreadDataSet,
   subscribeDiscoverThreadRouters,
@@ -415,7 +416,7 @@ export class ThreadConfigPanel extends SubscribeMixin(LitElement) {
           : nothing
       }
       ${
-        datasetToPrefer || canMerge
+        datasetToPrefer || isManaged
           ? html`<div class="card-actions">
               ${
                 datasetToPrefer
@@ -437,6 +438,18 @@ export class ThreadConfigPanel extends SubscribeMixin(LitElement) {
                       @click=${this._mergeNetwork}
                       >${this.hass.localize(
                         "ui.panel.config.thread.thread_network_merge_into_preferred"
+                      )}</ha-button
+                    >`
+                  : nothing
+              }
+              ${
+                isManaged
+                  ? html`<ha-button
+                      size="s"
+                      .network=${network}
+                      @click=${this._rotateNetworkKey}
+                      >${this.hass.localize(
+                        "ui.panel.config.thread.thread_network_rotate_key"
                       )}</ha-button
                     >`
                   : nothing
@@ -762,6 +775,57 @@ export class ThreadConfigPanel extends SubscribeMixin(LitElement) {
       showAlertDialog(this, {
         title: this.hass.localize(
           "ui.panel.config.thread.merge_network_failed"
+        ),
+        text: err.message,
+      });
+    }
+    this._refresh();
+  }
+
+  private async _rotateNetworkKey(ev: Event) {
+    const network = (ev.currentTarget as any).network as ThreadNetwork;
+    const extendedPanId = this._networkExtendedPanId(network);
+    if (!extendedPanId) {
+      return;
+    }
+    const name = network.name || extendedPanId;
+    const confirm = await showConfirmationDialog(this, {
+      title: this.hass.localize(
+        "ui.panel.config.thread.confirm_rotate_network_key",
+        { name }
+      ),
+      text: html`${this.hass.localize(
+          "ui.panel.config.thread.confirm_rotate_network_key_text",
+          { name }
+        )}
+        <br />
+        <br />
+        ${this.hass.localize(
+          "ui.panel.config.thread.confirm_rotate_network_key_caveats"
+        )}`,
+      destructive: true,
+      confirmText: this.hass.localize(
+        "ui.panel.config.thread.confirm_rotate_network_key_button"
+      ),
+    });
+    if (!confirm) {
+      return;
+    }
+    try {
+      const result = await rotateThreadNetworkKey(this.hass, extendedPanId);
+      showAlertDialog(this, {
+        title: this.hass.localize(
+          "ui.panel.config.thread.rotate_network_key_initiated_title"
+        ),
+        text: this.hass.localize(
+          "ui.panel.config.thread.rotate_network_key_initiated_text",
+          { name, delay: Math.ceil(result.delay / 60) }
+        ),
+      });
+    } catch (err: any) {
+      showAlertDialog(this, {
+        title: this.hass.localize(
+          "ui.panel.config.thread.rotate_network_key_failed"
         ),
         text: err.message,
       });
