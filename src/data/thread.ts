@@ -28,6 +28,14 @@ export interface ThreadDataSet {
   source: string;
 }
 
+export interface ThreadManagedNetwork {
+  extended_pan_id: string;
+  border_router: {
+    name: string;
+    integration: "otbr" | "matter";
+  };
+}
+
 export type ThreadRouterDiscoveryEvent =
   | {
       key: string;
@@ -122,4 +130,20 @@ export const setPreferredBorderAgent = (
     dataset_id,
     border_agent_id,
     extended_address,
+  });
+
+export const listThreadManagedNetworks = (
+  hass: HomeAssistant
+): Promise<{ networks: ThreadManagedNetwork[] }> =>
+  hass.callWS({
+    type: "thread/list_managed_networks",
+  });
+
+export const mergeThreadNetwork = (
+  hass: HomeAssistant,
+  extended_pan_id: string
+): Promise<{ delay: number }> =>
+  hass.callWS({
+    type: "thread/merge_network",
+    extended_pan_id,
   });
